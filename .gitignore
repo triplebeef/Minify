@@ -427,3 +427,23 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Build outputs
+bin/
+obj/
+publish/
+installer/output/
+
+# Local .NET and NuGet data
+.appdata/
+.dotnet/
+.nuget/
+
+# Local testing
+.layout-test/
+TestResults/
+
+# IDE settings
+.vs/
+*.user
+*.suo
