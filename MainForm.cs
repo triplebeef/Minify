@@ -21,6 +21,7 @@ internal sealed class MainForm : Form
     private readonly CheckBox _mangleNames = new();
     private readonly CheckBox _mangleFunctionNames = new();
     private readonly CheckBox _keepComments = new();
+    private readonly CheckBox _copyOtherFiles = new();
     private readonly Dictionary<int, JobRow> _jobRows = [];
 
     private AppSettings _settings;
@@ -137,13 +138,13 @@ internal sealed class MainForm : Form
         var group = new GroupBox
         {
             Dock = DockStyle.Fill,
-            Text = "  JAVASCRIPT OPTIONS  ",
+            Text = "  OPTIONS  ",
             ForeColor = Muted,
             Font = new Font("Bahnschrift", 8F, FontStyle.Bold),
             Margin = new Padding(0, 12, 0, 0),
             Padding = new Padding(12, 8, 12, 8)
         };
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
@@ -151,13 +152,61 @@ internal sealed class MainForm : Form
         ConfigureOption(_mangleNames, "Mangle local names");
         ConfigureOption(_mangleFunctionNames, "Mangle function names");
         ConfigureOption(_keepComments, "Keep important comments");
+        var copyOtherFilesOption = BuildCopyOtherFilesOption();
 
         grid.Controls.Add(_supportLegacyIe, 0, 0);
         grid.Controls.Add(_mangleNames, 1, 0);
         grid.Controls.Add(_mangleFunctionNames, 0, 1);
         grid.Controls.Add(_keepComments, 1, 1);
+        grid.Controls.Add(copyOtherFilesOption, 0, 2);
+        grid.SetColumnSpan(copyOtherFilesOption, 2);
         group.Controls.Add(grid);
         return group;
+    }
+
+    private Control BuildCopyOtherFilesOption()
+    {
+        var option = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 2,
+            Margin = Padding.Empty,
+            Anchor = AnchorStyles.Left
+        };
+        option.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 22));
+        option.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        _copyOtherFiles.AutoSize = true;
+        _copyOtherFiles.Anchor = AnchorStyles.Left;
+        _copyOtherFiles.Margin = Padding.Empty;
+
+        var title = new Label
+        {
+            AutoSize = true,
+            Text = "Copy other file types to output",
+            ForeColor = Ink,
+            Font = new Font("Segoe UI", 9F),
+            Margin = Padding.Empty
+        };
+        var subtitle = new Label
+        {
+            AutoSize = true,
+            Text = "without minification",
+            ForeColor = Muted,
+            Font = new Font("Segoe UI", 7F),
+            Margin = Padding.Empty
+        };
+
+        title.Click += (_, _) => _copyOtherFiles.Checked = !_copyOtherFiles.Checked;
+        subtitle.Click += (_, _) => _copyOtherFiles.Checked = !_copyOtherFiles.Checked;
+
+        option.Controls.Add(_copyOtherFiles, 0, 0);
+        option.SetRowSpan(_copyOtherFiles, 2);
+        option.Controls.Add(title, 1, 0);
+        option.Controls.Add(subtitle, 1, 1);
+        return option;
     }
 
     private Control BuildFooter()
@@ -208,7 +257,7 @@ internal sealed class MainForm : Form
         _choose.Click += ChooseDestination;
         _clear.Click += (_, _) => ResetRows();
 
-        foreach (var option in new[] { _supportLegacyIe, _mangleNames, _mangleFunctionNames, _keepComments })
+        foreach (var option in new[] { _supportLegacyIe, _mangleNames, _mangleFunctionNames, _keepComments, _copyOtherFiles })
         {
             option.CheckedChanged += (_, _) => SaveSettings();
         }
@@ -255,7 +304,7 @@ internal sealed class MainForm : Form
 
         try
         {
-            var jobs = await Task.Run(() => MinifyEngine.Plan(paths, _destination));
+            var jobs = await Task.Run(() => MinifyEngine.Plan(paths, _destination, _settings.CopyOtherFiles));
             for (var index = 0; index < jobs.Count; index++)
             {
                 var row = new JobRow(jobs[index].Label) { Width = RowWidth() };
@@ -273,7 +322,8 @@ internal sealed class MainForm : Form
             _count.Text = $"0 / {jobs.Count}";
             long before = 0;
             long after = 0;
-            var done = 0;
+            var minified = 0;
+            var copied = 0;
             var failed = 0;
 
             for (var index = 0; index < jobs.Count; index++)
@@ -283,27 +333,38 @@ internal sealed class MainForm : Form
 
                 if (result.Ok)
                 {
-                    done++;
-                    before += result.Before;
-                    after += result.After;
+                    if (result.Copied)
+                    {
+                        copied++;
+                    }
+                    else
+                    {
+                        minified++;
+                        before += result.Before;
+                        after += result.After;
+                    }
                 }
                 else
                 {
                     failed++;
                 }
 
-                _count.Text = $"{done + failed} / {jobs.Count}";
+                _count.Text = $"{minified + copied + failed} / {jobs.Count}";
                 _rows.ScrollControlIntoView(_jobRows[index]);
             }
 
-            if (done > 0)
+            if (minified > 0)
             {
                 var saved = before - after;
                 var percent = before > 0 ? Math.Round(saved * 100d / before) : 0;
                 _total.Text = $"{percent}% · {JobRow.FormatBytes(saved)} saved";
             }
 
-            _count.Text = $"{done} minified" + (failed > 0 ? $", {failed} failed" : string.Empty);
+            var summary = new List<string>();
+            if (minified > 0) summary.Add($"{minified} minified");
+            if (copied > 0) summary.Add($"{copied} copied");
+            if (failed > 0) summary.Add($"{failed} failed");
+            _count.Text = string.Join(", ", summary);
             _clear.Visible = true;
         }
         catch (Exception error)
@@ -339,7 +400,8 @@ internal sealed class MainForm : Form
             _supportLegacyIe.Checked,
             _mangleNames.Checked,
             _mangleFunctionNames.Checked,
-            _keepComments.Checked);
+            _keepComments.Checked,
+            _copyOtherFiles.Checked);
 
         try
         {
@@ -357,6 +419,7 @@ internal sealed class MainForm : Form
         _mangleNames.Checked = _settings.MangleNames;
         _mangleFunctionNames.Checked = _settings.MangleFunctionNames;
         _keepComments.Checked = _settings.KeepComments;
+        _copyOtherFiles.Checked = _settings.CopyOtherFiles;
     }
 
     private void SetInputsEnabled(bool enabled)
@@ -367,6 +430,7 @@ internal sealed class MainForm : Form
         _mangleNames.Enabled = enabled;
         _mangleFunctionNames.Enabled = enabled;
         _keepComments.Enabled = enabled;
+        _copyOtherFiles.Enabled = enabled;
     }
 
     private void ResetRows()

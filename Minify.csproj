@@ -10,7 +10,7 @@
     <AssemblyName>Minify</AssemblyName>
     <Product>Minify</Product>
     <Description>Native Windows HTML, CSS, and JavaScript minifier</Description>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>assets\minify.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

@@ -55,6 +55,17 @@ internal sealed class JobRow : Panel
             return;
         }
 
+        if (result.Copied)
+        {
+            _figure.Text = $"{FormatBytes(result.Before)} copied";
+            _delta.Text = "COPY";
+            _fill.BackColor = Signal;
+            _fill.Width = _track.Width;
+            OutputPath = result.Output;
+            Cursor = Cursors.Hand;
+            return;
+        }
+
         var ratio = result.Before > 0 ? (double)result.After / result.Before : 1;
         _figure.Text = $"{FormatBytes(result.Before)} → {FormatBytes(result.After)}";
         _delta.Text = $"−{Math.Round((1 - ratio) * 100)}%";

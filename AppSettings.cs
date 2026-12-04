@@ -6,7 +6,8 @@ internal sealed record AppSettings(
     bool SupportLegacyIe = false,
     bool MangleNames = false,
     bool MangleFunctionNames = false,
-    bool KeepComments = false)
+    bool KeepComments = false,
+    bool CopyOtherFiles = false)
 {
     private static readonly string SettingsFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -33,7 +34,8 @@ internal sealed record AppSettings(
                 Get(values, "support_legacy_ie"),
                 Get(values, "mangle_names"),
                 Get(values, "mangle_function_names"),
-                Get(values, "keep_comments"));
+                Get(values, "keep_comments"),
+                Get(values, "copy_other_files"));
         }
         catch
         {
@@ -51,7 +53,9 @@ internal sealed record AppSettings(
             $"support_legacy_ie={Format(SupportLegacyIe)}",
             $"mangle_names={Format(MangleNames)}",
             $"mangle_function_names={Format(MangleFunctionNames)}",
-            $"keep_comments={Format(KeepComments)}"
+            $"keep_comments={Format(KeepComments)}",
+            "[output]",
+            $"copy_other_files={Format(CopyOtherFiles)}"
         ]);
     }
 
