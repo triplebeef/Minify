@@ -2,6 +2,8 @@
 
 A native Windows drag-and-drop minifier for HTML, CSS, and JavaScript. The application is written in C# with WinForms and uses [NUglify](https://github.com/trullock/NUglify) in-process. It does not use Node.js, npm, Electron, or a browser runtime.
 
+<img width="753" height="745" alt="min" src="https://github.com/user-attachments/assets/39131edb-d77f-46bd-8cb9-ab3d712ed3d2" />
+
 ## Build
 
 Install the .NET 10 SDK, then run:
